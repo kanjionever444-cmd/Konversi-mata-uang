@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Currency Converter · Kurs Mata Uang</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #0a0f1e, #0a1a2a);
+            font-family: 'Segoe UI', Arial, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            max-width: 500px;
+            width: 100%;
+        }
+        .card {
+            background: rgba(26, 26, 46, 0.95);
+            border-radius: 28px;
+            padding: 28px;
+            border: 1px solid #00ff88;
+        }
+        h1 {
+            color: #00ff88;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+        .sub {
+            text-align: center;
+            color: #aaa;
+            margin-bottom: 24px;
+            font-size: 14px;
+        }
+        .amount-input {
+            margin-bottom: 20px;
+        }
+        .amount-input label {
+            display: block;
+            color: #ddd;
+            margin-bottom: 8px;
+        }
+        .amount-input input {
+            width: 100%;
+            padding: 14px;
+            background: #0a0a1a;
+            border: 1px solid #2c3e3e;
+            border-radius: 16px;
+            color: white;
+            font-size: 24px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .currency-selector {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .currency-box {
+            flex: 1;
+        }
+        .currency-box label {
+            display: block;
+            color: #ddd;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        select {
+            width: 100%;
+            padding: 12px;
+            background: #0a0a1a;
+            border: 1px solid #2c3e3e;
+            border-radius: 12px;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .result {
+            background: #0a0a1a;
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+            margin-top: 10px;
+            border: 1px solid #00ff88;
+        }
+        .result-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #00ff88;
+        }
+        .result-label {
+            font-size: 12px;
+            color: #aaa;
+            margin-top: 5px;
+        }
+        .swap-btn {
+            background: #ffaa44;
+            border: none;
+            padding: 10px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+        .rate-info {
+            text-align: center;
+            font-size: 11px;
+            color: #888;
+            margin-top: 15px;
+        }
+        footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 10px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h1>💱 CURRENCY CONVERTER</h1>
+        <div class="sub">Konversi mata uang real-time</div>
+
+        <div class="amount-input">
+            <label>💰 Jumlah</label>
+            <input type="number" id="amount" value="1" step="any">
+        </div>
+
+        <div class="currency-selector">
+            <div class="currency-box">
+                <label>📤 Dari</label>
+                <select id="fromCurrency"></select>
+            </div>
+            <div class="currency-box">
+                <label>📥 Ke</label>
+                <select id="toCurrency"></select>
+            </div>
+        </div>
+
+        <button class="swap-btn" id="swapBtn">🔄 Tukar Mata Uang</button>
+
+        <div class="result">
+            <div class="result-value" id="resultValue">-</div>
+            <div class="result-label" id="resultLabel">loading...</div>
+        </div>
+        <div class="rate-info" id="rateInfo"></div>
+    </div>
+    <footer>Kurs real-time dari exchangerate-api.com | Update setiap hari</footer>
+</div>
+
+<script>
+    // Daftar mata uang populer
+    const currencies = [
+        "IDR", "USD", "EUR", "JPY", "GBP", "CNY", "KRW", "INR", "SGD", "MYR",
+        "AUD", "CAD", "CHF", "NZD", "THB", "VND", "PHP", "SAR", "TRY", "RUB"
+    ];
+    
+    let exchangeRates = {};
+    let isLoading = true;
+    
+    const fromSelect = document.getElementById('fromCurrency');
+    const toSelect = document.getElementById('toCurrency');
+    const amountInput = document.getElementById('amount');
+    const resultValue = document.getElementById('resultValue');
+    const resultLabel = document.getElementById('resultLabel');
+    const rateInfo = document.getElementById('rateInfo');
+    const swapBtn = document.getElementById('swapBtn');
+    
+    // Load kurs dari API
+    async function loadExchangeRates() {
+        try {
+            // Pake API gratis exchangerate-api.com (no key required)
+            const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
+            const data = await response.json();
+            exchangeRates = data.rates;
+            isLoading = false;
+            
+            // Populate select options
+            currencies.forEach(currency => {
+                fromSelect.innerHTML += `<option value="${currency}" ${currency === 'USD' ? 'selected' : ''}>${currency}</option>`;
+                toSelect.innerHTML += `<option value="${currency}" ${currency === 'IDR' ? 'selected' : ''}>${currency}</option>`;
+            });
+            
+            convert();
+        } catch (error) {
+            resultValue.innerHTML = 'Error';
+            resultLabel.innerHTML = 'Gagal memuat kurs. Coba lagi nanti.';
+            console.error('Error loading rates:', error);
+        }
+    }
+    
+    function convert() {
+        if (isLoading) return;
+        
+        const amount = parseFloat(amountInput.value);
+        const fromCurrency = fromSelect.value;
+        const toCurrency = toSelect.value;
+        
+        if (isNaN(amount)) {
+            resultValue.innerHTML = '0';
+            return;
+        }
+        
+        // Konversi: amount dalam USD dulu, baru ke target
+        const amountInUSD = fromCurrency === 'USD' ? amount : amount / exchangeRates[fromCurrency];
+        const result = amountInUSD * exchangeRates[toCurrency];
+        
+        resultValue.innerHTML = formatNumber(result) + ' ' + toCurrency;
+        resultLabel.innerHTML = `${formatNumber(amount)} ${fromCurrency} = ${formatNumber(result)} ${toCurrency}`;
+        rateInfo.innerHTML = `1 ${fromCurrency} = ${(exchangeRates[toCurrency] / exchangeRates[fromCurrency]).toFixed(4)} ${toCurrency}`;
+    }
+    
+    function formatNumber(num) {
+        return num.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    
+    function swapCurrencies() {
+        const fromVal = fromSelect.value;
+        const toVal = toSelect.value;
+        fromSelect.value = toVal;
+        toSelect.value = fromVal;
+        convert();
+    }
+    
+    amountInput.addEventListener('input', convert);
+    fromSelect.addEventListener('change', convert);
+    toSelect.addEventListener('change', convert);
+    swapBtn.addEventListener('click', swapCurrencies);
+    
+    loadExchangeRates();
+</script>
+</body>
+</html>
